@@ -66,6 +66,7 @@ def main():
     stats.update(indexer(elements, enc_t, enc_i))
     stats["total_secondes"] = round(time.perf_counter() - t0, 1)
     stats["nb_elements"] = len(elements)
+    stats["date"] = time.strftime("%Y-%m-%d %H:%M")
     (config.DATA_DIR / "stats_indexation.json").write_text(json.dumps(stats, indent=2, ensure_ascii=False),
                                                            encoding="utf-8")
     print(f"\nTerminé en {stats['total_secondes']} s -> data/stats_indexation.json")

@@ -1,0 +1,2 @@
+﻿etiquette;modele;mode_recherche;date;questions;statut_correct;faits_exacts;citation_pertinente;citations_valides;soutien_moyen;fuites;latence_mediane_s;latence_p95_s;appels_moyens;prompts
+essai;maintidoc-vlm-3b;texte_images;2026-12-11 15:47;2;1.0;1.0;0.5;1.0;1.0;0;138.6;139.2;1.5;"answer_v1 ; visual_analysis_v1"

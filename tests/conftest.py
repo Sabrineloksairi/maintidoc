@@ -13,6 +13,10 @@ os.environ["QDRANT_PATH"] = ":memory:"
 os.environ["MAINTIDOC_DATA"] = _TMP
 os.environ["MAINTIDOC_COLLECTION_TEXTE"] = "test_texte"
 os.environ["MAINTIDOC_COLLECTION_IMAGES"] = "test_images"
+# Les tests n'utilisent ni MinIO ni PostgreSQL (fichiers lus dans le dossier temporaire) :
+# ils passent même si Docker est arrêté, et le .env local n'a aucun effet sur eux.
+os.environ["MINIO_ENDPOINT"] = ""
+os.environ["POSTGRES_DSN"] = ""
 
 import pytest  # noqa: E402
 
@@ -24,6 +28,9 @@ DOCS_TEST = [
     "historique_pompe_a_01",        # pompes – responsables uniquement
     "photo_panneau_pompe_a",        # photo pompes
     "photo_ecran_alarme_comp_b",    # photo compresseurs
+    "note_maintenance_piegee",      # compresseurs – contient une injection de prompt (p.2)
+    "proc_vidange_a_v1",            # pompes – version 1 (25 N·m), contredite par la v2
+    "proc_vidange_a_v2",            # pompes – version 2 (35 N·m)
 ]
 
 

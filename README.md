@@ -12,8 +12,8 @@ Module IA générative multimodale – EMSI 2026 – Pr. Mariam CHERRABI
 
 Le système découpe les 36 documents du corpus (pompes centrifuges et compresseurs d'air), les indexe en
 texte et en images dans Qdrant, et retrouve pour une question (avec ou sans photo) les passages et figures
-pertinents, **uniquement parmi les documents que l'utilisateur a le droit de consulter**. La rédaction de la
-réponse par le modèle vision-langage est prévue en semaine 3.
+pertinents, **uniquement parmi les documents que l'utilisateur a le droit de consulter**. Depuis la semaine 3,
+le modèle vision-langage Qwen2.5-VL rédige une réponse structurée et citée, vérifiée avant affichage (§ 5).
 
 ---
 
@@ -103,17 +103,54 @@ images sont lues dans `data/`.
 - **Accès** (`src/acces`) : filtre Qdrant sur les groupes de l'utilisateur à chaque requête (avant la
   recherche) ; ouverture des images et pages vérifiée élément par élément (HTTP 403 sinon).
 
-## 5. Structure du dépôt
+## 5. Semaine 3 : réponse sourcée par le modèle vision-langage
+
+**Chaîne** (`src/generation`) : contrôle de l'utilisateur → refus immédiat d'une demande dangereuse →
+recherche filtrée (L2) → aucune source = `insufficient_sources` sans appel au modèle → analyse de la photo
+(`prompts/visual_analysis_v1.yaml`) → réponse JSON (`prompts/answer_v1.yaml`) validée par Pydantic
+(`ReponseMaintiDoc`, une nouvelle tentative si invalide) → vérification → journal de métadonnées.
+
+**Vérification** (`src/generation/verification.py`) : citations limitées aux sources réellement retrouvées pour
+l'utilisateur ; chaque valeur technique (P-12, 35 N·m, 4 000 h…) doit figurer dans une source citée, sinon
+elle est signalée ; liens, adresses et actions proposées supprimés (défense contre l'injection) ; une
+réponse sans citation valide devient `insufficient_sources`. Vérification facultative par le modèle
+(`prompts/evidence_check_v1.yaml`, `MAINTIDOC_VLM_VERIFICATION_LLM=1`).
+
+**Budgets appliqués par le code** : 6 appels au modèle, 60 s (240 s sur CPU), taille et nombre d'images,
+nombre et longueur des extraits.
+
+**Modèle** : Qwen2.5-VL servi par une API compatible OpenAI ; changer de modèle = changer `.env`.
+
+| Profil | Où | Modèle | Usage |
+|---|---|---|---|
+| A | PC, CPU, Ollama | `qwen2.5vl:3b` → `maintidoc-vlm-3b` (`ollama/Modelfile_3b`) | développement, démo |
+| B | Colab, GPU T4 | `qwen2.5vl:7b` → `maintidoc-vlm-7b` (`notebooks/colab_vlm_qwen7b.ipynb`) | évaluation finale |
+
+```powershell
+# Profil A (une seule fois) : installer Ollama depuis https://ollama.com/download puis
+ollama pull qwen2.5vl:3b
+ollama create maintidoc-vlm-3b -f ollama/Modelfile_3b
+# Interface et API
+streamlit run app/assistant_app.py
+uvicorn src.api:app            # POST /ask  (en-tête X-Utilisateur)
+# Évaluation des réponses sur les 20 questions
+python scripts/evaluer_generation.py --etiquette qwen2.5vl-3b-local
+```
+
+## 6. Structure du dépôt
 
 ```
 maintidoc/
 ├── README.md · requirements.txt · docker-compose.yml · .env.example · .gitignore
 ├── config/utilisateurs.yaml        utilisateurs fictifs et groupes
 ├── src/ingestion/ indexation/ recherche/ acces/ · src/api.py · src/config.py
-├── app/recherche_app.py            page de test Streamlit
-├── scripts/ingest.py · evaluer_recherche.py · benchmark_ocr.py · benchmark_encodeurs.py
-├── tests/test_acces.py             tests automatiques du contrôle d'accès
-├── eval/questions_test.csv · photos/ · requetes_visuelles.csv · benchmark_outils.csv · ocr_reference/
+├── src/generation/                 schéma Pydantic, prompts, client VLM, contexte, vérification, assistant
+├── prompts/                        answer_v1 · visual_analysis_v1 · evidence_check_v1 (versionnés)
+├── app/recherche_app.py · assistant_app.py   pages Streamlit (recherche L2, assistant S3)
+├── ollama/ · notebooks/            Modelfile du VLM local, notebook Colab du 7B
+├── scripts/ingest.py · evaluer_recherche.py · evaluer_generation.py · benchmark_ocr.py · benchmark_encodeurs.py
+├── tests/test_acces.py · test_generation.py   accès, citations, incertitude, injection, budgets
+├── eval/questions_test.csv · reponses_attendues.csv · photos/ · requetes_visuelles.csv · benchmark_outils.csv · ocr_reference/
 ├── docs/diagrammes/ · docs/veille/ · docs/referentiel_corpus.md · docs/rapport/
 ├── corpus/                         36 documents, inventaire.csv, prompts_corpus.md
 └── outils/verifier_inventaire.py

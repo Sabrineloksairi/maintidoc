@@ -11,6 +11,8 @@ Chaque élément reçoit les métadonnées de l'inventaire et un lien vers sa pa
 """
 from __future__ import annotations
 
+import html
+
 import re
 import shutil
 from pathlib import Path
@@ -125,6 +127,7 @@ def extraire_pdf_texte(doc: Document, ocr: MoteurOCR | None = None) -> list[dict
             zone = fitz.Rect(tab.bbox)
             legende = _legende_proche(blocs, zone, tableau=True)
             md = tab.to_markdown(clean=True) if hasattr(tab, "to_markdown") else str(tab.extract())
+            md = html.unescape(html.unescape(md))                    # PyMuPDF échappe « - » en &amp;#45; (codes P-12, C-07…)
             img = _sauver_png(page, zone + (-4, -4, 4, 4),
                               config.FIGURES_DIR / doc.document_id / f"p{n_page:02d}_tableau{k:02d}.png",
                               config.ZOOM_FIGURE)

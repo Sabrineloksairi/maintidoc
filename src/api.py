@@ -1,4 +1,4 @@
-"""API FastAPI de recherche (livrable 2).
+"""API FastAPI de MaintiDoc : recherche (livrable 2) et réponse sourcée par le VLM (semaine 3).
 
 Lancement : uvicorn src.api:app --reload
 Identification simplifiée : en-tête HTTP « X-Utilisateur » (un identifiant de config/utilisateurs.yaml).
@@ -13,9 +13,11 @@ from fastapi.responses import Response
 from PIL import Image
 
 from src.acces.controle import AccesRefuse, UtilisateurInconnu, groupes_de, lire_fichier
+from src.generation.assistant import repondre
+from src.generation.vlm import client_par_defaut
 from src.recherche.moteur import MODES, rechercher
 
-app = FastAPI(title="MaintiDoc – recherche multimodale", version="0.2-L2")
+app = FastAPI(title="MaintiDoc – recherche multimodale", version="0.3")
 
 
 def _verifier(utilisateur: str | None) -> str:
@@ -41,10 +43,21 @@ async def search(question: str = Form(...), mode: str = Form("texte_images"), k:
         raise HTTPException(422, f"mode doit valoir {MODES}")
     image = Image.open(io.BytesIO(await photo.read())) if photo is not None and photo.filename else None
     r = rechercher(question, utilisateur, photo=image, mode=mode, k=min(max(k, 1), 20))
-    r["resultats"] = [{**vars(x), "citation": x.citation(),
+    r["resultats"] = [{**{c: v for c, v in vars(x).items() if c != "texte"}, "citation": x.citation(),
                        "url_image": f"/elements/{x.element_id}/image" if x.chemin_image else None}
                       for x in r["resultats"]]
     return r
+
+
+@app.post("/ask")
+async def ask(question: str = Form(...), mode: str = Form("texte_images"),
+              photo: UploadFile | None = File(None), x_utilisateur: str | None = Header(None)):
+    """Réponse sourcée (JSON validé par le schéma ReponseMaintiDoc), citations vérifiées."""
+    utilisateur = _verifier(x_utilisateur)
+    if mode not in MODES:
+        raise HTTPException(422, f"mode doit valoir {MODES}")
+    image = Image.open(io.BytesIO(await photo.read())) if photo is not None and photo.filename else None
+    return repondre(question, utilisateur, photo=image, mode=mode, vlm=client_par_defaut())
 
 
 @app.get("/elements/{element_id}/image")

@@ -67,3 +67,23 @@ RRF_K = 60
 # Fusion RRF pondérée : le texte est plus fiable que l'encodeur texte-image (cf. benchmark),
 # et une liste visuelle renvoie toujours des images, même quand aucune n'est pertinente.
 POIDS_RRF = {"texte": 1.0, "texte→image": 0.5, "photo→image": 0.5}
+
+# --- Génération (semaine 3) : modèle vision-langage --------------------------------------------
+# Le VLM est appelé par l'API « chat/completions » compatible OpenAI, offerte par Ollama (local)
+# comme par vLLM (Colab GPU). Changer de modèle = changer ces variables dans .env, pas le code.
+VLM_BACKEND = os.getenv("MAINTIDOC_VLM_BACKEND", "ollama")        # ollama | openai | factice (tests)
+VLM_URL = os.getenv("MAINTIDOC_VLM_URL", "http://localhost:11434/v1")
+VLM_MODELE = os.getenv("MAINTIDOC_VLM_MODELE", "qwen2.5vl:3b")
+VLM_API_KEY = os.getenv("MAINTIDOC_VLM_API_KEY", "")              # secret : seulement dans .env
+VLM_TEMPERATURE = float(os.getenv("MAINTIDOC_VLM_TEMPERATURE", "0.1"))
+VLM_MAX_TOKENS = int(os.getenv("MAINTIDOC_VLM_MAX_TOKENS", "700"))
+VLM_TAILLE_IMAGE = int(os.getenv("MAINTIDOC_VLM_TAILLE_IMAGE", "768"))     # plus grand côté, en pixels
+VLM_MAX_IMAGES = int(os.getenv("MAINTIDOC_VLM_MAX_IMAGES", "3"))           # photo + figures envoyées
+VLM_SOURCES = int(os.getenv("MAINTIDOC_VLM_SOURCES", "6"))                 # extraits transmis au VLM
+VLM_CARACTERES_SOURCE = int(os.getenv("MAINTIDOC_VLM_CARACTERES_SOURCE", "1200"))
+VLM_VERIFICATION_LLM = os.getenv("MAINTIDOC_VLM_VERIFICATION_LLM", "0") == "1"   # evidence_check par le VLM
+PROMPTS_DIR = Path(os.getenv("MAINTIDOC_PROMPTS", RACINE / "prompts"))
+# Budgets du cahier des charges (section 9) : 6 appels au modèle, 60 s de traitement automatique.
+MAX_APPELS_MODELE = int(os.getenv("MAINTIDOC_MAX_APPELS_MODELE", "6"))
+BUDGET_SECONDES = float(os.getenv("MAINTIDOC_BUDGET_SECONDES", "60"))
+JOURNAL_GENERATION = DATA_DIR / "journal_generation.jsonl"        # métadonnées seulement, aucun contenu brut

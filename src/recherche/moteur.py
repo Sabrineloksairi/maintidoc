@@ -43,6 +43,7 @@ class Resultat:
     version: str = ""
     legende: str = ""
     groupes_acces: list = field(default_factory=list)
+    texte: str = ""                                 # texte complet de l'élément (contexte du VLM)
 
     def citation(self) -> str:
         p = f" p.{self.page}" if self.page else ""
@@ -119,7 +120,8 @@ def rechercher(question: str, utilisateur: str, photo: Image.Image | None = None
                           type_element=p["type_element"], extrait=" ".join(p.get("texte", "").split())[:300],
                           score_rrf=round(s, 5), listes=r, chemin_image=p.get("chemin_image"),
                           titre_document=p.get("titre_document", ""), version=p.get("version", ""),
-                          legende=p.get("legende", ""), groupes_acces=p.get("groupes_acces", []))
+                          legende=p.get("legende", ""), groupes_acces=p.get("groupes_acces", []),
+                          texte=p.get("texte", ""))
                  for i, (eid, s, p, r) in enumerate(fusion[:k], 1)]
     return {"question": question, "utilisateur": utilisateur, "groupes": groupes, "mode": mode,
             "photo": photo is not None, "texte_lu_sur_photo": texte_lu,

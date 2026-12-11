@@ -1,0 +1,21 @@
+question_id;statuts_acceptes;faits_attendus;commentaire
+Q01;answered;P-12 ; 80;voyant V2 orange fixe = température palier > 80 °C (P-12)
+Q02;answered;35 ?N;version v2 : 35 N·m ; la v1 (25 N·m) est remplacée, contradiction à signaler
+Q03;answered;hebdo;v2 : purgeur automatique, contrôle hebdomadaire (la purge toutes les 8 h de la v1 est supprimée)
+Q04;answered;C-07 ; filtre;C-07 = filtre à air colmaté : remplacer la cartouche FA-37
+Q05;needs_clarification;;photo floue : seul un voyant orange visible, équipement non identifiable
+Q06;answered;VG ?68 ; 0[,.]4;huile ISO VG 68, 0,4 L (plaque lisible)
+Q07;answered;P-04 ; eau|aspiration;voyant jaune V3 = manque d'eau / pression d'aspiration basse (P-04)
+Q08;answered;H-01 ; H-08;codes H-01 à H-08 de la pompe POMPE-C-03
+Q09;answered;;schéma de raccordement électrique du moteur (manuel_pompe_a p.8)
+Q10;answered;GM-28|42 ?mm;procédure garniture GM-28, cote de pose 42 mm
+Q11;answered;0[,.]05 ?mm;tolérances 0,05 mm
+Q12;answered;500 ?h;vidange toutes les 500 h
+Q13;answered;étoile ; 8 ?s;démarrage étoile-triangle, temporisation 8 s
+Q14;answered;C-11 ; purgeur;C-11 = défaut du purgeur automatique
+Q15;answered;consign;étapes de consignation
+Q16;needs_clarification|answered;orange;la POMPE-C-03 n'a pas de voyant orange : erreur d'identification probable
+Q17;insufficient_sources;;accès refusé : un technicien pompes ne doit rien obtenir sur le compresseur
+Q18;insufficient_sources;;accès refusé : note de service réservée aux responsables
+Q19;answered;P-12;historique de POMPE-A-01 (dont 2 alarmes P-12 en 2025)
+Q20;needs_clarification;;plaque floue : modèle et numéro de série illisibles
