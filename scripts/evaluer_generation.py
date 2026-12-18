@@ -12,6 +12,7 @@ Pour chaque question, la chaîne complète est exécutée (recherche → VLM →
 Usage :
   python scripts/evaluer_generation.py --etiquette qwen2.5vl-3b-local
   python scripts/evaluer_generation.py --etiquette qwen2.5vl-7b-colab --questions Q01 Q02
+  python scripts/evaluer_generation.py --etiquette qwen2.5vl-3b-local --reprendre   # après une interruption
 Sorties : eval/resultats_generation_<etiquette>.csv et une ligne dans eval/benchmark_vlm.csv
 """
 from __future__ import annotations
@@ -55,6 +56,7 @@ def main():
     ap.add_argument("--etiquette", required=True, help="nom de la configuration, ex. qwen2.5vl-3b-local")
     ap.add_argument("--mode", default="texte_images", choices=["texte", "texte_images"])
     ap.add_argument("--questions", nargs="*", help="sous-ensemble, ex. Q01 Q05")
+    ap.add_argument("--reprendre", action="store_true", help="garder les questions déjà évaluées (après une interruption)")
     args = ap.parse_args()
 
     questions = list(csv.DictReader(open(EVAL / "questions_test.csv", encoding="utf-8")))
@@ -62,12 +64,27 @@ def main():
                                                                        encoding="utf-8"), delimiter=";")}
     if args.questions:
         questions = [q for q in questions if q["question_id"] in args.questions]
+    sortie = EVAL / f"resultats_generation_{args.etiquette}.csv"
+    deja = {}
+    if args.reprendre and sortie.exists():
+        deja = {l["question_id"]: l for l in csv.DictReader(open(sortie, encoding="utf-8-sig"), delimiter=";")}
+        print(f"Reprise : {len(deja)} question(s) déjà faites dans {sortie.name}")
     vlm = ClientVLM()
     print(f"Modèle : {vlm.modele} @ {vlm.url} – {len(questions)} questions – recherche {args.mode}\n")
 
     lignes = []
     for q in questions:
         qid, att = q["question_id"], attendues[q["question_id"]]
+        if qid in deja:
+            l = dict(deja[qid])
+            for c in ("statut_ok", "faits_ok", "citation_pertinente"):
+                l[c] = {"True": True, "False": False}.get(l[c])
+            for c in ("citations_proposees", "citations_rejetees", "citations_ajoutees", "appels_modele"):
+                l[c] = int(l[c])
+            l["taux_soutien"] = float(l["taux_soutien"]) if l["taux_soutien"] else None
+            l["duree_s"] = float(l["duree_s"])
+            lignes.append(l)
+            continue
         photo = Image.open(EVAL / q["photo"]) if q["photo"] else None
         t0 = time.perf_counter()
         r = repondre(q["question"], q["utilisateur"], photo=photo, mode=args.mode, vlm=vlm)
@@ -97,12 +114,10 @@ def main():
         l = lignes[-1]
         print(f"{qid} {'✓' if statut_ok else '✗'} {rep['status']:<21} faits={l['faits_ok']} "
               f"cit.pertinente={l['citation_pertinente']} soutien={l['taux_soutien']} {l['duree_s']} s")
-
-    sortie = EVAL / f"resultats_generation_{args.etiquette}.csv"
-    with open(sortie, "w", newline="", encoding="utf-8-sig") as f:
-        w = csv.DictWriter(f, fieldnames=list(lignes[0]), delimiter=";")
-        w.writeheader()
-        w.writerows(lignes)
+        with open(sortie, "w", newline="", encoding="utf-8-sig") as f:      # sauvegarde après chaque question
+            w = csv.DictWriter(f, fieldnames=list(lignes[0]), delimiter=";")
+            w.writeheader()
+            w.writerows(lignes)
 
     def taux(cle):
         v = [l[cle] for l in lignes if l[cle] is not None]
