@@ -1,0 +1,7 @@
+# Correspondance modèle -> repères d'équipement (référentiel fictif du corpus, cf. docs/referentiel_corpus.md).
+# Sert au contrôle « la source citée concerne-t-elle l'équipement de la question ? » (src/generation/gardes.py).
+modeles:
+  HF-200: [POMPE-A-01, POMPE-A-02]      # pompe centrifuge HydroFlux, atelier A
+  HFM-450: [POMPE-C-03]                 # pompe multicellulaire de chaufferie
+  AT-37: [COMP-B-01, COMP-B-02]         # compresseur à vis AiroTech
+  AP-11: [COMP-P-03]                    # compresseur à piston AiroTech

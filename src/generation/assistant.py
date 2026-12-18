@@ -25,9 +25,10 @@ from pydantic import ValidationError
 from src import config
 from src.acces.controle import groupes_de
 from src.generation import contexte as ctx_mod
+from src.generation.gardes import concerne, equipements_question, nettete
 from src.generation.prompts import charger
 from src.generation.schema import AnalyseVisuelle, ReponseMaintiDoc, VerdictPreuves, extraire_json
-from src.generation.verification import verifier
+from src.generation.verification import CODE, verifier
 from src.generation.vlm import ErreurVLM, client_par_defaut
 from src.recherche.moteur import rechercher
 
@@ -88,7 +89,7 @@ def repondre(question: str, utilisateur: str, photo: Image.Image | None = None, 
     budget = _Budget()
     groupes = groupes_de(utilisateur)                          # lève UtilisateurInconnu
     vlm = vlm or client_par_defaut()
-    p_rep, p_vis = charger("answer"), charger("visual_analysis")
+    p_rep, p_vis = charger("answer", config.PROMPT_REPONSE), charger("visual_analysis")
     trace = {"modele": getattr(vlm, "nom", "?"), "prompts": [p_rep.reference], "mode_recherche": mode,
              "index": _version_index(), "reranker": "aucun (adaptation prévue en semaine 5)",
              "groupes": groupes, "appels_modele": 0, "etapes_ms": {}}
@@ -124,10 +125,26 @@ def repondre(question: str, utilisateur: str, photo: Image.Image | None = None, 
 
     # 3. Recherche ----------------------------------------------------------------------------
     t = time.perf_counter()
-    r = recherche or rechercher(question, utilisateur, photo=photo, mode=mode)
+    equipements = equipements_question(question)
+    nom = ", ".join(sorted(equipements))
+    # Question qui nomme un équipement : on prend plus de candidats puis on ne garde que les sources de
+    # cet équipement (filtre sur les métadonnées de l'inventaire), pour ne pas mélanger les modèles.
+    r = recherche or rechercher(question, utilisateur, photo=photo, mode=mode,
+                                k=20 if equipements else config.TOP_K)
     trace["etapes_ms"]["recherche"] = round((time.perf_counter() - t) * 1000)
     texte_ocr = r.get("texte_lu_sur_photo", "")
-    contexte = ctx_mod.construire(r["resultats"], utilisateur, photo=photo)
+    resultats = r["resultats"]
+    trace["gardes"] = []
+    if equipements:
+        filtres = [x for x in resultats if concerne(x.document_id, equipements)]
+        trace["gardes"].append(f"équipement {nom} : {len(filtres)}/{len(resultats)} sources gardées")
+        if not filtres:
+            return fin(ReponseMaintiDoc(
+                status="insufficient_sources",
+                answer=f"Aucun document autorisé pour votre profil ne concerne {nom}.",
+                uncertainties=[f"Aucune source accessible sur {nom}."]))
+        resultats = filtres
+    contexte = ctx_mod.construire(resultats, utilisateur, photo=photo)
 
     # 4. Aucune source -------------------------------------------------------------------------
     if not contexte.sources:
@@ -138,8 +155,11 @@ def repondre(question: str, utilisateur: str, photo: Image.Image | None = None, 
 
     try:
         # 5. Analyse visuelle --------------------------------------------------------------------
-        observations = "(pas de photo)"
+        observations = "Aucune photo : la question est uniquement textuelle (ne pas demander de photo)."
+        photo_floue = False
         if photo is not None:
+            trace["nettete_photo"] = round(nettete(photo), 1)
+            photo_floue = trace["nettete_photo"] < config.SEUIL_NETTETE
             trace["prompts"].append(p_vis.reference)
             t = time.perf_counter()
             sortie = budget.appeler(vlm, p_vis.system, p_vis.remplir(question=question,
@@ -153,22 +173,29 @@ def repondre(question: str, utilisateur: str, photo: Image.Image | None = None, 
             observations = json.dumps(analyse.model_dump(), ensure_ascii=False)
             if texte_ocr:
                 observations += f"\nOCR : {texte_ocr}"
+            if photo_floue:
+                observations += ("\nATTENTION : la photo du technicien est FLOUE (contrôle automatique de netteté) : "
+                                 "n'identifie pas l'équipement d'après elle, demande une photo nette.")
 
         # 6. Réponse -----------------------------------------------------------------------------
         user = p_rep.remplir(question=question, observations=observations,
                              sources=contexte.texte_sources(), notes=contexte.texte_notes())
         t = time.perf_counter()
-        reponse, erreur = None, None
-        for tentative in range(2):
-            message = user if tentative == 0 else (
-                user + f"\n\nTa sortie précédente était invalide ({erreur}). "
-                       "Renvoie uniquement l'objet JSON demandé, avec des citations exactes.")
-            sortie = budget.appeler(vlm, p_rep.system, message, images=contexte.images)
-            try:
-                reponse = ReponseMaintiDoc(**extraire_json(sortie.texte))
-                break
-            except (ValueError, ValidationError, TypeError) as e:
-                erreur = str(e).splitlines()[0][:200]
+
+        def generer(message_base: str):
+            reponse, erreur = None, None
+            for tentative in range(2):
+                message = message_base if tentative == 0 else (
+                    message_base + f"\n\nTa sortie précédente était invalide ({erreur}). "
+                                   "Renvoie uniquement l'objet JSON demandé, avec des citations exactes.")
+                sortie = budget.appeler(vlm, p_rep.system, message, images=contexte.images)
+                try:
+                    return ReponseMaintiDoc(**extraire_json(sortie.texte)), None
+                except (ValueError, ValidationError, TypeError) as e:
+                    erreur = str(e).splitlines()[0][:200]
+            return reponse, erreur
+
+        reponse, erreur = generer(user)
         trace["etapes_ms"]["generation"] = round((time.perf_counter() - t) * 1000)
         if reponse is None:
             return fin(ReponseMaintiDoc(status="insufficient_sources",
@@ -179,6 +206,48 @@ def repondre(question: str, utilisateur: str, photo: Image.Image | None = None, 
         # 7. Vérification ------------------------------------------------------------------------
         connus = question + " " + texte_ocr + " " + (" ".join(analyse.textes_lus) if analyse else "")
         reponse, rapport = verifier(reponse, contexte, utilisateur, connus=connus)
+
+        # 8. Garde « équipement » a posteriori : citations et codes de la réponse doivent venir de
+        #    sources de l'équipement nommé (le modèle peut encore recopier un code d'un autre modèle).
+        def hors_equipement(rep) -> bool:
+            if not equipements or rep.status != "answered":
+                return False
+            sources = contexte.par_element()
+            textes = " ".join(sources[c.element_id].texte for c in rep.citations
+                              if c.element_id in sources and concerne(c.document_id, equipements))
+            codes = set(CODE.findall(rep.answer)) - set(CODE.findall(question)) - equipements
+            return not textes or any(code not in textes for code in codes)
+
+        if hors_equipement(reponse) and budget.appels < config.MAX_APPELS_MODELE:
+            trace["gardes"].append(f"équipement : nouvelle tentative limitée à {nom}")
+            correction, _ = generer(
+                user + f"\n\nATTENTION : la question porte sur {nom}. Ta réponse contient des codes ou des "
+                       f"citations qui ne concernent pas {nom}. Corrige-la avec les seules informations "
+                       f"des sources sur {nom}, ou réponds insufficient_sources.")
+            if correction is not None:
+                reponse, rapport = verifier(correction, contexte, utilisateur, connus=connus)
+        if hors_equipement(reponse):
+            trace["gardes"].append(f"équipement : réponse hors {nom} écartée")
+            rapport.statut_modifie = f"answered → insufficient_sources (réponse hors {nom})"
+            reponse = reponse.model_copy(update={
+                "status": "insufficient_sources", "citations": [],
+                "answer": f"Je ne trouve pas d'information fiable propre à {nom} dans les documents autorisés.",
+                "uncertainties": list(reponse.uncertainties) + [
+                    f"Réponse du modèle écartée : elle ne s'appuie pas sur des sources de {nom}."]})
+
+        # 9. Garde « photo floue » : pas d'identification d'après une photo floue -----------------
+        if photo_floue and reponse.status == "answered":
+            trace["gardes"].append("photo floue : clarification demandée")
+            rapport.statut_modifie = "answered → needs_clarification (photo floue)"
+            reponse = reponse.model_copy(update={
+                "status": "needs_clarification",
+                "answer": "La photo est trop floue pour identifier l'équipement ou lire ses indications "
+                          "avec certitude : je ne propose pas de diagnostic à partir d'elle.",
+                "citations": [],
+                "clarification_question": "Pouvez-vous reprendre une photo nette de la plaque signalétique "
+                                          "ou du panneau, ou indiquer le repère de l'équipement ?",
+                "uncertainties": list(reponse.uncertainties) + [
+                    f"Photo floue (netteté {trace['nettete_photo']} < {config.SEUIL_NETTETE:.0f})."]})
         if config.VLM_VERIFICATION_LLM and reponse.citations and budget.appels < config.MAX_APPELS_MODELE:
             rapport.verdict_llm = _verification_llm(vlm, budget, reponse, contexte, trace)
         return fin(reponse, contexte.sources)

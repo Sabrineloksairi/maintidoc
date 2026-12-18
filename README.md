@@ -116,6 +116,13 @@ elle est signalée ; liens, adresses et actions proposées supprimés (défense 
 réponse sans citation valide devient `insufficient_sources`. Vérification facultative par le modèle
 (`prompts/evidence_check_v1.yaml`, `MAINTIDOC_VLM_VERIFICATION_LLM=1`).
 
+**Garde-fous déterministes** (`src/generation/gardes.py`, ajoutés après l'évaluation) : photo floue
+(variance du laplacien < `MAINTIDOC_SEUIL_NETTETE`) → pas d'identification, clarification demandée ;
+question qui nomme un équipement (`POMPE-C-03`, `AT-37`…, `config/equipements.yaml`) → seules les sources de
+cet équipement (d'après l'inventaire) sont transmises au modèle, aucune source = `insufficient_sources` sans
+appel ; les codes de la réponse doivent figurer dans ces sources, sinon une relance ciblée puis abstention. Prompt de réponse
+versionné : `answer_v1` (initial) et `answer_v2` (règles précisées), choisi par `MAINTIDOC_PROMPT_REPONSE`.
+
 **Budgets appliqués par le code** : 6 appels au modèle, 60 s (240 s sur CPU), taille et nombre d'images,
 nombre et longueur des extraits.
 

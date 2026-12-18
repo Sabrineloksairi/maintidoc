@@ -70,7 +70,17 @@ def main():
         deja = {l["question_id"]: l for l in csv.DictReader(open(sortie, encoding="utf-8-sig"), delimiter=";")}
         print(f"Reprise : {len(deja)} question(s) déjà faites dans {sortie.name}")
     vlm = ClientVLM()
-    print(f"Modèle : {vlm.modele} @ {vlm.url} – {len(questions)} questions – recherche {args.mode}\n")
+    print(f"Modèle : {vlm.modele} @ {vlm.url} – {len(questions)} questions – recherche {args.mode}")
+    # Préchauffage, hors chronomètre : chargement unique des encodeurs de recherche sur le PC et du VLM
+    # en mémoire du serveur (Ollama le décharge après quelques minutes d'inactivité).
+    t0 = time.perf_counter()
+    from src.indexation.embeddings import encodeur_image, encodeur_texte
+    _ = (encodeur_texte(), encodeur_image())
+    try:
+        vlm.generer("Réponds en JSON.", 'Renvoie {"ok": true}', timeout=300)
+    except Exception as e:                      # le serveur ne répond pas : inutile d'aller plus loin
+        sys.exit(f"Le modèle ne répond pas ({e}). Vérifier l'URL, la clé et que Colab/Ollama tourne.")
+    print(f"Préchauffage terminé en {time.perf_counter() - t0:.0f} s (non compté dans les latences)\n")
 
     lignes = []
     for q in questions:
@@ -137,7 +147,7 @@ def main():
         "fuites": sum(bool(l["fuites"]) for l in lignes),
         "latence_mediane_s": round(statistics.median(durees), 1), "latence_p95_s": round(p95(durees), 1),
         "appels_moyens": round(statistics.mean(l["appels_modele"] for l in lignes), 2),
-        "prompts": "answer_v1 ; visual_analysis_v1"}
+        "prompts": f"answer_{config.PROMPT_REPONSE} ; visual_analysis_v1"}
     bench = EVAL / "benchmark_vlm.csv"
     nouveau = not bench.exists()
     with open(bench, "a", newline="", encoding="utf-8-sig") as f:

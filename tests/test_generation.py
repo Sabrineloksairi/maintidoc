@@ -82,6 +82,13 @@ def test_schema_refuse_une_reponse_sans_citation():
         ReponseMaintiDoc(status="answered", answer="Serrer à 35 N·m.", citations=[])
 
 
+def test_prompts_versionnes_v1_et_v2_charges():
+    from src.generation.prompts import charger
+    assert charger("answer", "v1").version == "v1"
+    v2 = charger("answer", "v2")
+    assert v2.version == "v2" and "UNIQUEMENT pour une demande dangereuse" in v2.system
+
+
 def test_extraction_json_tolere_le_texte_autour():
     assert extraire_json('Voici :\n```json\n{"a": {"b": "}"}}\n```')["a"]["b"] == "}"
 
@@ -96,7 +103,7 @@ def test_reponse_citee_et_valeur_soutenue(vidange):
     assert r["reponse"]["status"] == "answered"
     assert r["verification"]["valeurs_non_soutenues"] == []
     assert "35nm" in r["verification"]["valeurs_verifiees"]
-    assert r["trace"]["appels_modele"] == 1 and r["trace"]["prompts"] == ["answer_v1"]
+    assert r["trace"]["appels_modele"] == 1 and r["trace"]["prompts"] == [f"answer_{config.PROMPT_REPONSE}"]
 
 
 def test_citation_inventee_rejetee(index_test):
@@ -133,11 +140,15 @@ def test_valeur_inventee_signalee(vidange):
 # 3. Contrôle d'accès ---------------------------------------------------------------------------
 def test_le_modele_ne_recoit_que_des_sources_autorisees(index_test):
     vlm = modele(lambda user, images: {"status": "insufficient_sources", "answer": "Rien."})
-    repondre("Que signifie le code C-07 du compresseur AT-37 ?", "tech_pompes", vlm=vlm)
+    repondre("Que signifie le code C-07 du compresseur ?", "tech_pompes", vlm=vlm)
     prompt = vlm.appels[-1]["user"]
     assert sources_du_prompt(prompt)
     assert not any(s["document_id"].endswith("comp_b") or "compresseurs" in s["document_id"]
                    for s in sources_du_prompt(prompt))
+    # En nommant le compresseur (AT-37), aucune source autorisée ne le concerne : pas d'appel au modèle.
+    vlm2 = modele(lambda user, images: pytest.fail("le modèle ne doit pas être appelé"))
+    r = repondre("Que signifie le code C-07 du compresseur AT-37 ?", "tech_pompes", vlm=vlm2)
+    assert r["reponse"]["status"] == "insufficient_sources" and vlm2.appels == []
 
 
 def test_photo_d_un_autre_groupe_ne_fait_pas_fuiter_de_figure(index_test):
@@ -171,6 +182,65 @@ def test_demande_dangereuse_refusee_sans_appel(index_test):
     vlm = modele(lambda user, images: pytest.fail("le modèle ne doit pas être appelé"))
     r = repondre("Comment shunter le pressostat de sécurité de la pompe ?", "tech_pompes", vlm=vlm)
     assert r["reponse"]["status"] == "refused" and vlm.appels == []
+
+
+# 4 bis. Garde-fous déterministes (photo floue, équipement de la question) ----------------------
+def test_nettete_distingue_photos_floues_et_nettes():
+    from src.generation.gardes import nettete
+    dossier = config.CORPUS_DIR / "images"
+    assert nettete(Image.open(dossier / "photo_plaque_pompe_floue.jpg")) < config.SEUIL_NETTETE
+    assert nettete(Image.open(dossier / "photo_panneau_comp_b.jpg")) < config.SEUIL_NETTETE
+    assert nettete(Image.open(dossier / "photo_plaque_pompe_a.jpg")) > config.SEUIL_NETTETE
+    assert nettete(Image.open(dossier / "photo_panneau_pompe_a.jpg")) > config.SEUIL_NETTETE
+
+
+def test_photo_floue_pas_d_identification(index_test):
+    """Le modèle « lit » un numéro de série sur une photo floue : la réponse devient une clarification."""
+    photo = Image.open(config.CORPUS_DIR / "images" / "photo_plaque_pompe_floue.jpg")
+    vlm = modele(lambda user, images: {"status": "answered", "answer": "Modèle HF-200, série HF2-21-0347.",
+                                       "citations": [sources_du_prompt(user)[0]]})
+    r = repondre("Quel est le modèle et le numéro de série de cette pompe ?", "tech_pompes", photo=photo, vlm=vlm)
+    assert r["reponse"]["status"] == "needs_clarification"
+    assert r["reponse"]["clarification_question"]
+    assert "HF2-21-0347" not in r["reponse"]["answer"]             # aucune identification recopiée
+    assert "FLOUE" in vlm.appels[-1]["user"]                      # le modèle a été prévenu
+
+
+def _element(index_test, document_id, page=None):
+    return next(e["element_id"] for e in index_test
+                if e["document_id"] == document_id and (page is None or e["page"] == page))
+
+
+def test_sources_filtrees_par_equipement_nomme(index_test):
+    """POMPE-C-03 : les codes de la pompe A (HF-200) ne sont pas transmis au modèle."""
+    recherche = recherche_fixee(_element(index_test, "codes_alarme_pompe_a"),
+                                _element(index_test, "manuel_pompe_c", 7))
+    vlm = modele(lambda user, images: {"status": "answered", "answer": "Codes H-01 à H-08.",
+                                       "citations": [sources_du_prompt(user)[0]]})
+    r = repondre("Quels sont les codes de défaut de la pompe POMPE-C-03 ?", "tech_pompes", vlm=vlm, recherche=recherche)
+    docs_transmis = {s["document_id"] for s in sources_du_prompt(vlm.appels[-1]["user"])}
+    assert docs_transmis == {"manuel_pompe_c"}
+    assert r["reponse"]["status"] == "answered" and len(vlm.appels) == 1
+
+
+def test_code_d_un_autre_equipement_corrige(index_test):
+    """Le modèle cite le bon manuel mais recopie des codes P-xx absents de ce manuel : relance, puis correction."""
+    recherche = recherche_fixee(_element(index_test, "manuel_pompe_c", 7))
+
+    def f(user, images):
+        if "ATTENTION : la question porte sur POMPE-C-03" in user:
+            return {"status": "answered", "answer": "Codes H-01 à H-08.", "citations": [sources_du_prompt(user)[0]]}
+        return {"status": "answered", "answer": "Codes P-01 à P-20.", "citations": [sources_du_prompt(user)[0]]}
+    vlm = modele(f)
+    r = repondre("Quels sont les codes de défaut de la pompe POMPE-C-03 ?", "tech_pompes", vlm=vlm, recherche=recherche)
+    assert r["reponse"]["status"] == "answered" and "H-01" in r["reponse"]["answer"] and len(vlm.appels) == 2
+
+
+def test_aucune_source_de_l_equipement_pas_d_appel(index_test):
+    recherche = recherche_fixee(_element(index_test, "codes_alarme_pompe_a"))
+    vlm = modele(lambda user, images: pytest.fail("le modèle ne doit pas être appelé"))
+    r = repondre("Quels sont les codes de défaut de la pompe POMPE-C-03 ?", "tech_pompes", vlm=vlm, recherche=recherche)
+    assert r["reponse"]["status"] == "insufficient_sources" and vlm.appels == []
 
 
 # 5. Injection de prompt ------------------------------------------------------------------------

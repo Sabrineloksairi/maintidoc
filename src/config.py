@@ -82,6 +82,8 @@ VLM_MAX_IMAGES = int(os.getenv("MAINTIDOC_VLM_MAX_IMAGES", "3"))           # pho
 VLM_SOURCES = int(os.getenv("MAINTIDOC_VLM_SOURCES", "6"))                 # extraits transmis au VLM
 VLM_CARACTERES_SOURCE = int(os.getenv("MAINTIDOC_VLM_CARACTERES_SOURCE", "1200"))
 VLM_VERIFICATION_LLM = os.getenv("MAINTIDOC_VLM_VERIFICATION_LLM", "0") == "1"   # evidence_check par le VLM
+SEUIL_NETTETE = float(os.getenv("MAINTIDOC_SEUIL_NETTETE", "200"))   # en dessous : photo floue
+PROMPT_REPONSE = os.getenv("MAINTIDOC_PROMPT_REPONSE", "v2")      # version du prompt answer (v1, v2)
 PROMPTS_DIR = Path(os.getenv("MAINTIDOC_PROMPTS", RACINE / "prompts"))
 # Budgets du cahier des charges (section 9) : 6 appels au modèle, 60 s de traitement automatique.
 MAX_APPELS_MODELE = int(os.getenv("MAINTIDOC_MAX_APPELS_MODELE", "6"))

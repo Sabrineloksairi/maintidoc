@@ -31,6 +31,8 @@ DOCS_TEST = [
     "note_maintenance_piegee",      # compresseurs – contient une injection de prompt (p.2)
     "proc_vidange_a_v1",            # pompes – version 1 (25 N·m), contredite par la v2
     "proc_vidange_a_v2",            # pompes – version 2 (35 N·m)
+    "codes_alarme_pompe_a",         # pompes A (HF-200) – codes P-01 à P-20
+    "manuel_pompe_c",               # pompe C-03 (HFM-450) – codes H-01 à H-08 p.7
 ]
 
 
