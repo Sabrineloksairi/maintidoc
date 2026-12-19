@@ -165,7 +165,31 @@ uvicorn src.api:app                     # POST /agent/demande, POST /agent/appro
 python -m src.mcp_maintenance.serveur   # serveur MCP seul (inspection)
 ```
 
-## 7. Structure du dépôt
+## 7. Semaine 5 : adaptation du reranker et tests d'injection
+
+**Reranker** (`src/recherche/reranker.py`) : cross-encoder multilingue `cross-encoder/mmarco-mMiniLMv2-L12-H384-v1`
+(118 M de paramètres, entraînable sur CPU). Il reclasse les 20 premiers candidats fusionnés (texte, légendes,
+OCR) ; il ne fait que réordonner des résultats déjà filtrés par groupes d'accès. Réglage
+`MAINTIDOC_RERANKER` : `aucun` | `origine` | `adapte`.
+
+**Jeu de données** (`scripts/construire_donnees_reranker.py` → `eval/reranker/`) : environ 950 triplets
+(question, passage pertinent, négatif difficile) issus des codes d'alarme, des valeurs techniques et des
+figures ; négatifs difficiles = même numéro de code ou même symptôme sur un autre équipement, autre version
+de procédure. Vérification automatique (le pertinent contient la réponse, le négatif non) et échantillon de
+60 exemples à relire (`echantillon_verification.csv`). Séparation par document : test = documents du
+compresseur AT-37 (`manuel_comp_b`, `codes_alarme_comp_b`), jamais vus à l'entraînement.
+
+```powershell
+python scripts/construire_donnees_reranker.py     # jeu de données (quelques secondes)
+python scripts/entrainer_reranker.py --essai      # vérification rapide
+python scripts/entrainer_reranker.py              # fine-tuning CPU (~10-20 min) -> models/reranker_adapte/
+python scripts/evaluer_reranker.py                # sans / origine / adapté : nDCG@5, MRR@10, Recall@5
+```
+
+**Injection** : en plus des documents (note piégée) et des résultats MCP (historique COMP-B-01), le texte lu
+par OCR sur une photo est contrôlé : instructions signalées au modèle, sortie nettoyée (liens, actions).
+
+## 8. Structure du dépôt
 
 ```
 maintidoc/
@@ -177,7 +201,7 @@ maintidoc/
 ├── prompts/                        answer_v1/v2 · visual_analysis_v1 · evidence_check_v1 · ticket_draft_v1
 ├── app/recherche_app.py · assistant_app.py · agent_app.py   pages Streamlit (L2, S3, agent S4)
 ├── ollama/ · notebooks/            Modelfile du VLM local, notebook Colab du 7B
-├── scripts/ingest.py · evaluer_recherche.py · evaluer_generation.py · benchmark_ocr.py · benchmark_encodeurs.py
+├── scripts/ingest.py · evaluer_recherche.py · evaluer_generation.py · *_reranker.py · benchmark_ocr.py · benchmark_encodeurs.py
 ├── tests/test_acces.py · test_generation.py   accès, citations, incertitude, injection, budgets
 ├── eval/questions_test.csv · reponses_attendues.csv · photos/ · requetes_visuelles.csv · benchmark_outils.csv · ocr_reference/
 ├── docs/diagrammes/ · docs/veille/ · docs/referentiel_corpus.md · docs/rapport/

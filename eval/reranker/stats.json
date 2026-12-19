@@ -1,0 +1,61 @@
+{
+  "graine": 2026,
+  "total": 947,
+  "par_ensemble": {
+    "train": 480,
+    "val": 78,
+    "test": 389
+  },
+  "par_type": {
+    "train": {
+      "valeur": 108,
+      "figure": 24,
+      "code": 268,
+      "symptome": 80
+    },
+    "val": {
+      "figure": 4,
+      "valeur": 26,
+      "code": 32,
+      "symptome": 16
+    },
+    "test": {
+      "valeur": 47,
+      "figure": 10,
+      "code": 252,
+      "symptome": 80
+    }
+  },
+  "raisons_negatifs": {
+    "autre_equipement": 664,
+    "meme_numero_autre_equipement": 197,
+    "symptome_proche": 79,
+    "autre_version": 7
+  },
+  "questions_distinctes": {
+    "train": 233,
+    "val": 40,
+    "test": 173
+  },
+  "verification_automatique": {
+    "erreurs": {},
+    "documents_positifs_partages_avec_test": []
+  },
+  "documents": {
+    "test": [
+      "codes_alarme_comp_b",
+      "manuel_comp_b"
+    ],
+    "val": [
+      "manuel_comp_p",
+      "manuel_pompe_c",
+      "plan_preventif_compresseurs",
+      "proc_vidange_huile_comp_b"
+    ],
+    "exclus": [
+      "guide_public_air_comprime_en",
+      "guide_public_pompes_en",
+      "note_maintenance_piegee"
+    ]
+  }
+}

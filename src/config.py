@@ -89,3 +89,10 @@ PROMPTS_DIR = Path(os.getenv("MAINTIDOC_PROMPTS", RACINE / "prompts"))
 MAX_APPELS_MODELE = int(os.getenv("MAINTIDOC_MAX_APPELS_MODELE", "6"))
 BUDGET_SECONDES = float(os.getenv("MAINTIDOC_BUDGET_SECONDES", "60"))
 JOURNAL_GENERATION = DATA_DIR / "journal_generation.jsonl"        # métadonnées seulement, aucun contenu brut
+
+# --- Reranker (semaine 5) -------------------------------------------------------------------------
+RERANKER = os.getenv("MAINTIDOC_RERANKER", "aucun")                       # aucun | origine | adapte
+RERANKER_BASE = os.getenv("MAINTIDOC_RERANKER_BASE", "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1")
+RERANKER_ADAPTE = Path(os.getenv("MAINTIDOC_RERANKER_ADAPTE", RACINE / "models" / "reranker_adapte"))
+RERANKER_CANDIDATS = int(os.getenv("MAINTIDOC_RERANKER_CANDIDATS", "20"))  # candidats reclassés
+RERANKER_LONGUEUR = int(os.getenv("MAINTIDOC_RERANKER_LONGUEUR", "384"))   # tokens par paire

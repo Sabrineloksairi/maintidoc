@@ -37,3 +37,17 @@ def recall_at_k(rangs: list[int | None], k: int = 5) -> float:
 
 def mrr_at_k(rangs: list[int | None], k: int = 10) -> float:
     return sum((1 / r) if r is not None and r <= k else 0 for r in rangs) / len(rangs) if rangs else 0.0
+
+
+def ndcg_at_k(resultats: list[dict], attendus, k: int = 5) -> float:
+    """nDCG@k binaire : gain 1 pour un résultat attendu (chaque élément attendu compté une fois)."""
+    import math
+    trouves, dcg = set(), 0.0
+    for i, r in enumerate(resultats[:k], 1):
+        for a in attendus:
+            if a not in trouves and correspond(r, [a]):
+                trouves.add(a)
+                dcg += 1 / math.log2(i + 1)
+                break
+    idcg = sum(1 / math.log2(i + 1) for i in range(1, min(len(attendus), k) + 1))
+    return dcg / idcg if idcg else 0.0

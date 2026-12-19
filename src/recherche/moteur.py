@@ -19,6 +19,7 @@ from dataclasses import dataclass, field
 from PIL import Image
 
 from src import config
+from src.recherche.reranker import obtenir as obtenir_reranker, reclasser
 from src.acces.controle import filtre_qdrant, groupes_de
 from src.indexation.embeddings import encodeur_image, encodeur_texte
 from src.indexation.qdrant_store import client
@@ -44,6 +45,7 @@ class Resultat:
     legende: str = ""
     groupes_acces: list = field(default_factory=list)
     texte: str = ""                                 # texte complet de l'élément (contexte du VLM)
+    score_reranker: float | None = None             # score du cross-encoder (semaine 5)
 
     def citation(self) -> str:
         p = f" p.{self.page}" if self.page else ""
@@ -89,7 +91,9 @@ def texte_photo(photo: Image.Image) -> str:
 
 
 def rechercher(question: str, utilisateur: str, photo: Image.Image | None = None, mode: str = "texte_images",
-               k: int = config.TOP_K, candidats: int = config.CANDIDATS_PAR_LISTE) -> dict:
+               k: int = config.TOP_K, candidats: int = config.CANDIDATS_PAR_LISTE, reranker=None) -> dict:
+    """reranker : None = réglage MAINTIDOC_RERANKER ; « aucun », « origine », « adapte » ; ou un objet
+    ayant une méthode scorer(question, textes) (tests)."""
     if mode not in VARIANTES:
         raise ValueError(f"mode inconnu : {mode}")
     groupes = groupes_de(utilisateur)               # lève UtilisateurInconnu avant toute recherche
@@ -116,14 +120,22 @@ def rechercher(question: str, utilisateur: str, photo: Image.Image | None = None
                                               utilisateur, n_vis)
 
     fusion = fusion_rrf(listes, poids=None if naive else config.POIDS_RRF)
+    scores_rr: dict = {}
+    nom_rr = "aucun"
+    rr = reranker if reranker is not None else config.RERANKER
+    if isinstance(rr, str):
+        nom_rr, rr = rr, obtenir_reranker(rr)
+    if rr is not None:
+        nom_rr = getattr(rr, "nom", nom_rr)
+        fusion, scores_rr = reclasser(question, fusion, rr)
     resultats = [Resultat(rang=i, element_id=eid, document_id=p["document_id"], page=p.get("page"),
                           type_element=p["type_element"], extrait=" ".join(p.get("texte", "").split())[:300],
                           score_rrf=round(s, 5), listes=r, chemin_image=p.get("chemin_image"),
                           titre_document=p.get("titre_document", ""), version=p.get("version", ""),
                           legende=p.get("legende", ""), groupes_acces=p.get("groupes_acces", []),
-                          texte=p.get("texte", ""))
+                          texte=p.get("texte", ""), score_reranker=scores_rr.get(eid))
                  for i, (eid, s, p, r) in enumerate(fusion[:k], 1)]
     return {"question": question, "utilisateur": utilisateur, "groupes": groupes, "mode": mode,
             "photo": photo is not None, "texte_lu_sur_photo": texte_lu,
-            "requete_texte": requete_texte, "resultats": resultats,
+            "requete_texte": requete_texte, "resultats": resultats, "reranker": nom_rr,
             "duree_ms": round((time.perf_counter() - t0) * 1000)}

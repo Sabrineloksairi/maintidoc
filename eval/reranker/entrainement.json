@@ -1,0 +1,30 @@
+{
+  "date": "2026-12-19 13:14",
+  "essai": false,
+  "modele_base": "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1",
+  "sortie": "models\\reranker_adapte",
+  "donnees_train_sha256": "2a18aeb6f43cff0e",
+  "paires_entrainement": 704,
+  "epoques": 2,
+  "lot": 16,
+  "lr": 2e-05,
+  "etapes": 88,
+  "longueur_max": 384,
+  "graine": 2026,
+  "duree_entrainement_min": 10.6,
+  "validation_avant": {
+    "questions": 40,
+    "mrr@10": 1.0,
+    "ndcg@5": 1.0
+  },
+  "validation_apres": {
+    "questions": 40,
+    "mrr@10": 0.9,
+    "ndcg@5": 0.925
+  },
+  "versions": {
+    "sentence-transformers": "3.3.1",
+    "torch": "2.5.1",
+    "transformers": "4.46.3"
+  }
+}
