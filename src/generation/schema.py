@@ -78,6 +78,24 @@ class VerdictPreuves(BaseModel):
     affirmations_non_soutenues: list[str] = Field(default_factory=list)
 
 
+class BrouillonTicket(BaseModel):
+    """Brouillon de ticket (prompt ticket_draft_v1), montré à l'utilisateur avant toute création."""
+    model_config = ConfigDict(extra="ignore")
+    equipment_id: str = Field(min_length=3)
+    title: str = Field(min_length=5, max_length=120)
+    description: str = Field(min_length=10, max_length=2000)
+    priorite: Literal["basse", "normale", "haute"] = "normale"
+    references: list[str] = Field(default_factory=list)
+    doublon_probable: bool = False
+
+    @field_validator("references", mode="before")
+    @classmethod
+    def _refs(cls, v):
+        if v is None:
+            return []
+        return [v] if isinstance(v, str) else [str(x) for x in v]
+
+
 def extraire_json(texte: str) -> dict:
     """Premier objet JSON d'une sortie de modèle (tolère ```json … ``` et du texte autour)."""
     texte = texte.strip()

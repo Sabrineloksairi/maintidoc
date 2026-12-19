@@ -55,4 +55,6 @@ def equipements_question(texte: str) -> set[str]:
 
 
 def concerne(document_id: str, equipements: set[str]) -> bool:
+    if document_id.startswith("mcp_historique_"):            # historique MCP d'un équipement précis
+        return document_id.removeprefix("mcp_historique_") in equipements
     return bool(_equipements_documents().get(document_id, set()) & equipements)

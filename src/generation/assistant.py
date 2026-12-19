@@ -85,7 +85,7 @@ def _journaliser(entree: dict) -> None:
 
 
 def repondre(question: str, utilisateur: str, photo: Image.Image | None = None, mode: str = "texte_images",
-             vlm=None, recherche: dict | None = None) -> dict:
+             vlm=None, recherche: dict | None = None, sources_externes: list | None = None) -> dict:
     budget = _Budget()
     groupes = groupes_de(utilisateur)                          # lève UtilisateurInconnu
     vlm = vlm or client_par_defaut()
@@ -138,13 +138,13 @@ def repondre(question: str, utilisateur: str, photo: Image.Image | None = None, 
     if equipements:
         filtres = [x for x in resultats if concerne(x.document_id, equipements)]
         trace["gardes"].append(f"équipement {nom} : {len(filtres)}/{len(resultats)} sources gardées")
-        if not filtres:
+        if not filtres and not sources_externes:
             return fin(ReponseMaintiDoc(
                 status="insufficient_sources",
                 answer=f"Aucun document autorisé pour votre profil ne concerne {nom}.",
                 uncertainties=[f"Aucune source accessible sur {nom}."]))
         resultats = filtres
-    contexte = ctx_mod.construire(resultats, utilisateur, photo=photo)
+    contexte = ctx_mod.construire(resultats, utilisateur, photo=photo, externes=sources_externes)
 
     # 4. Aucune source -------------------------------------------------------------------------
     if not contexte.sources:

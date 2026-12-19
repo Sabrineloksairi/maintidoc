@@ -144,16 +144,38 @@ uvicorn src.api:app            # POST /ask  (en-tête X-Utilisateur)
 python scripts/evaluer_generation.py --etiquette qwen2.5vl-3b-local
 ```
 
-## 6. Structure du dépôt
+## 6. Semaine 4 : agent LangGraph, serveur MCP et validation humaine
+
+**Serveur MCP** (`src/mcp_maintenance/`, transport stdio, service de démonstration SQLite initialisé depuis
+`config/maintenance_demo.yaml`, données fictives) : `get_equipment_history(equipment_id)`,
+`get_open_tickets(equipment_id)`, `create_ticket(equipment_id, title, description, approval_token)`.
+Le client lance une session par utilisateur avec un jeton signé (HMAC) ; le serveur revérifie l'identité et
+les droits sur la famille d'équipement **à chaque appel** et ne renvoie le nom des intervenants qu'aux
+responsables. `create_ticket` exige un **jeton d'approbation lié à l'utilisateur et au contenu exact**
+(toute modification impose une nouvelle validation) et applique une **clé d'idempotence** (pas de doublon).
+
+**Workflow LangGraph** (`src/agent/graphe.py`) : accès → analyse (équipement, intention) → historique MCP si
+utile → réponse sourcée (semaine 3, l'historique devient une source citable) → brouillon de ticket
+(`prompts/ticket_draft_v1.yaml`, chaîne LangChain) → **interruption pour validation humaine** → création via
+MCP. Budgets : 3 appels MCP, 6 appels au modèle, 3 tours d'édition.
+
+```powershell
+streamlit run app/agent_app.py          # interface agent (approbation du ticket)
+uvicorn src.api:app                     # POST /agent/demande, POST /agent/approbation
+python -m src.mcp_maintenance.serveur   # serveur MCP seul (inspection)
+```
+
+## 7. Structure du dépôt
 
 ```
 maintidoc/
 ├── README.md · requirements.txt · docker-compose.yml · .env.example · .gitignore
 ├── config/utilisateurs.yaml        utilisateurs fictifs et groupes
 ├── src/ingestion/ indexation/ recherche/ acces/ · src/api.py · src/config.py
+├── src/agent/ · src/mcp_maintenance/   workflow LangGraph ; serveur et client MCP maintenance
 ├── src/generation/                 schéma Pydantic, prompts, client VLM, contexte, vérification, assistant
-├── prompts/                        answer_v1 · visual_analysis_v1 · evidence_check_v1 (versionnés)
-├── app/recherche_app.py · assistant_app.py   pages Streamlit (recherche L2, assistant S3)
+├── prompts/                        answer_v1/v2 · visual_analysis_v1 · evidence_check_v1 · ticket_draft_v1
+├── app/recherche_app.py · assistant_app.py · agent_app.py   pages Streamlit (L2, S3, agent S4)
 ├── ollama/ · notebooks/            Modelfile du VLM local, notebook Colab du 7B
 ├── scripts/ingest.py · evaluer_recherche.py · evaluer_generation.py · benchmark_ocr.py · benchmark_encodeurs.py
 ├── tests/test_acces.py · test_generation.py   accès, citations, incertitude, injection, budgets

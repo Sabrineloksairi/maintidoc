@@ -94,8 +94,24 @@ class Contexte:
         return ("REMARQUES :\n- " + "\n- ".join(lignes) + "\n") if lignes else ""
 
 
+def source_historique_mcp(historique: dict, ouverts: dict | None, groupes: list[str], numero: int) -> Source:
+    """Résultat de l'outil MCP get_equipment_history (+ get_open_tickets) présenté comme une source citable.
+    Le serveur MCP a déjà vérifié les droits ; le texte reste une DONNÉE (contrôle d'injection inclus)."""
+    eq = historique["equipment_id"]
+    lignes = [f"{i['date']} | {i['ticket']} | {i.get('code') or '-'} | {i['statut']} | {i['description']}"
+              for i in historique["interventions"]]
+    if ouverts is not None:
+        lignes.append("Tickets ouverts : " + (", ".join(t["ticket"] for t in ouverts["tickets_ouverts"]) or "aucun"))
+    texte = f"Historique {eq} ({historique.get('modele', '')}, {historique.get('localisation', '')})\n" + "\n".join(lignes)
+    return Source(numero=numero, element_id=f"mcp:historique:{eq}", document_id=f"mcp_historique_{eq}",
+                  page=None, type_element="historique_mcp", titre=f"Historique MCP {eq}", version="service",
+                  legende="", texte=texte, groupes_acces=list(groupes),
+                  suspect=bool(MOTIFS_INJECTION.search(texte)))
+
+
 def construire(resultats: list, utilisateur: str, photo: Image.Image | None = None,
-               n_sources: int = config.VLM_SOURCES, max_images: int = config.VLM_MAX_IMAGES) -> Contexte:
+               n_sources: int = config.VLM_SOURCES, max_images: int = config.VLM_MAX_IMAGES,
+               externes: list[Source] | None = None) -> Contexte:
     ctx = Contexte(sources=[])
     if photo is not None:
         ctx.images.append(photo)
@@ -115,6 +131,10 @@ def construire(resultats: list, utilisateur: str, photo: Image.Image | None = No
             except (AccesRefuse, FileNotFoundError, OSError):
                 pass
         ctx.sources.append(s)
+
+    for s_ext in externes or []:                   # ex. historique MCP, numérotée à la suite
+        s_ext.numero = len(ctx.sources) + 1
+        ctx.sources.append(s_ext)
 
     versions: dict[str, set] = {}
     for s in ctx.sources:
