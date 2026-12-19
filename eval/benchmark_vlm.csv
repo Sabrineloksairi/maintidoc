@@ -3,3 +3,4 @@ qwen2.5vl-7b-colab;maintidoc-vlm-7b;texte_images;2026-12-18 20:47;20;0.8;0.643;0
 qwen2.5vl-7b-colab-promptv2;maintidoc-vlm-7b;texte_images;2026-12-18 20:56;20;0.8;0.643;0.722;1.0;1.0;0;19.4;27.2;1.35;"answer_v2 ; visual_analysis_v1"
 qwen2.5vl-7b-colab-promptv2-gardes;maintidoc-vlm-7b;texte_images;2026-12-18 21:08;20;0.85;0.538;0.889;1.0;1.0;0;13.8;25.8;1.35;"answer_v2 ; visual_analysis_v1"
 qwen2.5vl-7b-colab-v2-gardes2;maintidoc-vlm-7b;texte_images;2026-12-18 21:18;20;0.95;0.733;0.778;1.0;1.0;0;15.7;27.3;1.25;"answer_v2 ; visual_analysis_v1"
+qwen2.5vl-3b-local;maintidoc-vlm-3b;texte_images;2026-12-19 11:19;20;0.7;0.833;0.722;0.812;0.971;0;96.0;195.2;1.3;"answer_v2 ; visual_analysis_v1"
