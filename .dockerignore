@@ -1,0 +1,12 @@
+.env
+.venv/
+data/
+models/
+mlruns/
+tessdata/
+.git/
+**/__pycache__/
+.pytest_cache/
+Claude outputs/
+eval/
+docs/

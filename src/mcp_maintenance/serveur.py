@@ -28,7 +28,9 @@ _service: ServiceMaintenance | None = None
 def service() -> ServiceMaintenance:
     global _service
     if _service is None:
-        _service = ServiceMaintenance(os.getenv("MAINTIDOC_MCP_DB") or None)
+        donnees = os.getenv("MAINTIDOC_MCP_DONNEES")          # jeu de démonstration alternatif (tests)
+        _service = ServiceMaintenance(os.getenv("MAINTIDOC_MCP_DB") or None,
+                                      chemin_donnees=Path(donnees) if donnees else None)
     return _service
 
 

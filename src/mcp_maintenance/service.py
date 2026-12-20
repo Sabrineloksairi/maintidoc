@@ -16,6 +16,7 @@ import yaml
 
 from src import config
 from src.acces.controle import groupes_de
+from src.surveillance import journaliser
 from src.mcp_maintenance.securite import (JetonInvalide, empreinte_contenu, verifier_approbation,
                                           verifier_jeton_utilisateur)
 
@@ -65,6 +66,7 @@ class ServiceMaintenance:
         groupes = groupes_de(utilisateur)
         autorises = self.acces[self.equipements[equipment_id]["famille"]]
         if not set(groupes) & set(autorises):
+            journaliser("acces_refuse", utilisateur, route="mcp", ressource=equipment_id)
             raise AccesRefuseMCP(f"accès refusé à {equipment_id} pour {utilisateur}")
         return utilisateur, groupes
 
@@ -102,6 +104,7 @@ class ServiceMaintenance:
         try:
             verifier_approbation(approval_token, utilisateur, equipment_id, title, description)
         except JetonInvalide as e:
+            journaliser("approbation_refusee", utilisateur, route="mcp/create_ticket", ressource=equipment_id)
             raise AccesRefuseMCP(str(e)) from e
         cle = empreinte_contenu(equipment_id, title, description) + ":" + utilisateur
         with self._cnx() as cnx:

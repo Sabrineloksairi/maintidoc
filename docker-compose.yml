@@ -1,5 +1,8 @@
-# MaintiDoc – services du livrable 2
-# Lancement : docker compose up -d   |   Arrêt : docker compose down
+# MaintiDoc – services
+# Données seules (développement) : docker compose up -d
+# Démonstration complète (API + interface de l'agent en conteneurs) :
+#   docker compose --profile demo up -d --build     puis http://localhost:8501 et http://localhost:8000/docs
+# Arrêt : docker compose --profile demo down
 # Les mots de passe viennent du fichier .env (jamais versionné), cf. .env.example.
 services:
   qdrant:
@@ -40,6 +43,44 @@ services:
       - "9001:9001"   # console http://localhost:9001
     volumes:
       - minio_data:/data
+    restart: unless-stopped
+
+  # --- Profil « demo » : application conteneurisée (semaine 6) -------------------------------------
+  api:
+    profiles: [demo]
+    build: .
+    image: maintidoc-app:1.0
+    container_name: maintidoc-api
+    command: uvicorn src.api:app --host 0.0.0.0 --port 8000
+    env_file: .env
+    environment: &env_conteneur
+      QDRANT_URL: http://qdrant:6333
+      POSTGRES_DSN: postgresql://maintidoc:${POSTGRES_PASSWORD}@postgres:5432/maintidoc
+      MINIO_ENDPOINT: minio:9000
+      MAINTIDOC_VLM_URL: ${MAINTIDOC_VLM_URL_CONTENEUR:-http://host.docker.internal:11434/v1}
+      HF_HOME: /hf_cache
+      TESSDATA_PREFIX: /usr/share/tesseract-ocr/5/tessdata
+      TESSERACT_CMD: ""
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    volumes: &volumes_conteneur
+      - ./data:/app/data
+      - ./models:/app/models
+      - ${HF_HOME:-./hf_cache}:/hf_cache
+    ports: ["8000:8000"]
+    depends_on: [qdrant, postgres, minio]
+    restart: unless-stopped
+
+  interface:
+    profiles: [demo]
+    image: maintidoc-app:1.0
+    container_name: maintidoc-interface
+    command: streamlit run app/agent_app.py --server.address 0.0.0.0 --server.port 8501 --server.headless true
+    env_file: .env
+    environment: *env_conteneur
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    volumes: *volumes_conteneur
+    ports: ["8501:8501"]
+    depends_on: [api]
     restart: unless-stopped
 
 volumes:

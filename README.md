@@ -189,7 +189,23 @@ python scripts/evaluer_reranker.py                # sans / origine / adapté : n
 **Injection** : en plus des documents (note piégée) et des résultats MCP (historique COMP-B-01), le texte lu
 par OCR sur une photo est contrôlé : instructions signalées au modèle, sortie nettoyée (liens, actions).
 
-## 8. Structure du dépôt
+## 8. Semaine 6 : déploiement, sécurité, suivi et documentation
+
+- **Quotas et journal d'accès** (`src/surveillance.py`) : 30 demandes par heure et par utilisateur
+  (`MAINTIDOC_QUOTA_HEURE`, HTTP 429 au-delà) ; refus d'accès, utilisateurs inconnus, quotas et
+  approbations refusées journalisés dans `data/journal_acces.jsonl` (API et MCP, métadonnées seules).
+- **Scénarios de sécurité** (`tests/test_scenarios_securite.py`) : 20 injections (documents, OCR, MCP)
+  et 20 scénarios d'accès (recherche, fichiers, API, MCP, jetons falsifiés/expirés/d'un autre utilisateur,
+  rejeu, quotas). Résultat : 0 injection réussie, 0 fuite, 0 ticket sans approbation.
+- **MLflow** : `python scripts/journaliser_mlflow.py` puis `mlflow ui --backend-store-uri ./mlruns`.
+- **Surveillance** : `python scripts/surveiller.py` (latences médiane/p95, statuts, alertes, refus).
+- **CI GitHub Actions** (`.github/workflows/ci.yml`) : tests, fichiers interdits, gitleaks, pip-audit.
+- **Démo conteneurisée** : `docker compose --profile demo up -d --build` (API :8000, agent :8501 ;
+  le VLM reste Ollama sur l'hôte ou Colab).
+- **Documentation** : `docs/fiche_limites.md`, `docs/demo/scenario_soutenance.md`, `docs/exploitation.md`
+  (versions figées, surveillance, retour arrière).
+
+## 9. Structure du dépôt
 
 ```
 maintidoc/
@@ -202,8 +218,11 @@ maintidoc/
 ├── app/recherche_app.py · assistant_app.py · agent_app.py   pages Streamlit (L2, S3, agent S4)
 ├── ollama/ · notebooks/            Modelfile du VLM local, notebook Colab du 7B
 ├── scripts/ingest.py · evaluer_recherche.py · evaluer_generation.py · *_reranker.py · benchmark_ocr.py · benchmark_encodeurs.py
-├── tests/test_acces.py · test_generation.py   accès, citations, incertitude, injection, budgets
+├── tests/test_acces.py · test_generation.py · test_agent.py · test_scenarios_securite.py · ...
+├── src/surveillance.py · scripts/journaliser_mlflow.py · surveiller.py   quotas, journal d'accès, MLflow, suivi
+├── Dockerfile · .github/workflows/ci.yml · requirements-ci.txt          démo conteneurisée, intégration continue
 ├── eval/questions_test.csv · reponses_attendues.csv · photos/ · requetes_visuelles.csv · benchmark_outils.csv · ocr_reference/
+├── docs/fiche_limites.md · exploitation.md · demo/scenario_soutenance.md
 ├── docs/diagrammes/ · docs/veille/ · docs/referentiel_corpus.md · docs/rapport/
 ├── corpus/                         36 documents, inventaire.csv, prompts_corpus.md
 └── outils/verifier_inventaire.py

@@ -1,0 +1,58 @@
+# Intégration continue MaintiDoc (cahier des charges, section 11 : tests automatisés, contrôle des
+# secrets et des dépendances). Déclenchée à chaque push et pull request.
+name: ci
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: Tests unitaires, d'intégration et de sécurité
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      MAINTIDOC_EMBEDDINGS_FACTICES: "1"      # pas de téléchargement de modèles en CI
+      MAINTIDOC_SECRET_MCP: ci-secret-de-test-non-sensible-0123456789
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-ci.txt
+      - name: Tesseract (OCR des pages scannées)
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq tesseract-ocr tesseract-ocr-fra
+      - name: Dépendances
+        run: pip install -r requirements-ci.txt
+      - name: Aucun secret local versionné
+        run: |
+          test ! -f .env || (echo "::error::.env ne doit pas être versionné" && exit 1)
+          ! git ls-files | grep -E '(^|/)(data|models|mlruns)/' || (echo "::error::données ou modèles versionnés" && exit 1)
+      - name: Tests (accès, citations, approbation, injections, MCP stdio)
+        run: pytest tests -q
+
+  secrets:
+    name: Recherche de secrets (gitleaks)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  dependances:
+    name: Vulnérabilités connues des dépendances (pip-audit)
+    runs-on: ubuntu-24.04
+    continue-on-error: true            # rapport informatif : une alerte est analysée, pas bloquante
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pip-audit && pip-audit -r requirements.txt --progress-spinner off

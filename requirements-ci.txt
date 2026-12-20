@@ -1,0 +1,23 @@
+# Intégration continue : mêmes versions que requirements.txt, SANS les modèles lourds (torch,
+# transformers, sentence-transformers, open_clip, streamlit). Les tests utilisent des embeddings et un
+# VLM simulés : ils vérifient la logique (accès, citations, approbation, injections), pas les modèles.
+pymupdf==1.24.14
+pytesseract==0.3.13
+rapidocr-onnxruntime==1.2.3
+onnxruntime==1.20.1
+pillow==10.4.0
+numpy==1.26.4
+qdrant-client==1.12.1
+psycopg[binary]==3.2.3
+minio==7.2.10
+langgraph==1.0.10
+langchain-core==1.2.31
+mcp==1.26.0
+fastapi==0.115.5
+uvicorn==0.32.1
+python-multipart==0.0.17
+pyyaml==6.0.2
+python-dotenv==1.0.1
+pytest==8.3.4
+httpx==0.27.2
+rapidfuzz==3.10.1
