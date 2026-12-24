@@ -16,9 +16,11 @@ jobs:
     timeout-minutes: 30
     env:
       MAINTIDOC_EMBEDDINGS_FACTICES: "1"      # pas de téléchargement de modèles en CI
-      MAINTIDOC_SECRET_MCP: ci-secret-de-test-non-sensible-0123456789
     steps:
       - uses: actions/checkout@v4
+      # Secret MCP éphémère, généré à chaque exécution : aucun secret, même factice, n'est écrit dans le dépôt.
+      - name: Générer le secret MCP de test
+        run: echo "MAINTIDOC_SECRET_MCP=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
